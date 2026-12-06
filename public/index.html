@@ -620,7 +620,26 @@
       const nodesLayer = document.getElementById('nodesLayer');
       nodesLayer.innerHTML = '';
 
-      data.nodes.forEach(node => {
+      const LAYOUTS = {
+        1: [[50, 50]],
+        2: [[28, 50], [72, 50]],
+        3: [[18, 50], [50, 50], [82, 50]],
+        4: [[16, 36], [39, 64], [62, 36], [84, 64]],
+        5: [[14, 50], [38, 27], [38, 73], [63, 50], [86, 50]],
+        6: [[14, 50], [38, 27], [38, 73], [63, 27], [63, 73], [86, 50]],
+        7: [[14, 50], [38, 24], [38, 76], [62, 24], [62, 50], [62, 76], [86, 50]]
+      };
+      const count = Math.min(7, data.nodes.length);
+      const presetCoords = LAYOUTS[count] || LAYOUTS[6];
+      const hasOverlap = data.nodes.some((a, i) =>
+        data.nodes.some((b, j) => i < j && Math.abs(a.x - b.x) < 26 && Math.abs(a.y - b.y) < 22)
+      );
+
+      data.nodes.forEach((node, idx) => {
+        if (hasOverlap && presetCoords[idx]) {
+          node.x = presetCoords[idx][0];
+          node.y = presetCoords[idx][1];
+        }
         const isSelected = state.selectedNodeId === node.id;
         const isWarn = node.health === '주의';
 
@@ -708,12 +727,16 @@
         box.innerHTML = `<div class="rounded-xl bg-zinc-50 border border-zinc-200/70 p-3 text-zinc-500">올려둔 링크 내용이나 자유로운 질문 무엇이든 물어보세요.</div>`;
         return;
       }
-      const esc = str => String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const fmt = str => String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
       box.innerHTML = state.qaHistory.map(m => `
         <div class="${m.role === 'user' ? 'text-right' : 'text-left'}">
           <div class="inline-block max-w-[90%] rounded-xl px-3.5 py-2 leading-relaxed whitespace-pre-wrap ${
             m.role === 'user' ? 'bg-zinc-900 text-white' : 'bg-zinc-100 text-zinc-800'
-          }">${esc(m.text)}</div>
+          }">${fmt(m.text)}</div>
         </div>
       `).join('');
       box.scrollTop = box.scrollHeight;
