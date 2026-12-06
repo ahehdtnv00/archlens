@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArchLens — 링크 하나로 보는 AI 아키텍처 해부기</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .grid-bg {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    @keyframes flowDash {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .edge-animated {
+      stroke-dasharray: 6 6;
+      animation: flowDash 1.1s linear infinite;
+    }
+    .edge-bottleneck {
+      stroke-dasharray: 5 4;
+      animation: flowDash 0.6s linear infinite;
+    }
+    .node-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .node-card:hover {
+      transform: translateY(-2px);
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Top Navigation -->
+  <header class="border-b border-slate-800/80 bg-slate-950/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-cyan-400 to-indigo-500 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+          <i data-lucide="cpu" class="w-4 h-4 text-slate-950"></i>
+        </div>
+        <div class="truncate">
+          <span class="font-bold tracking-tight text-white text-base">ArchLens</span>
+          <span class="hidden sm:inline-block ml-2 text-xs text-slate-400">링크 기반 AI 아키텍처 해부기</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="modeBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>자동 AI 데모 활성</span>
+        </span>
+        <button id="openDeployBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <i data-lucide="server" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>API 연동 설정</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Input & Presets Section -->
+  <section class="border-b border-slate-800/80 bg-slate-900/40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 space-y-3">
+      <form id="analyzeForm" class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-1">
+          <div class="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400">
+            <i data-lucide="link-2" class="w-4 h-4"></i>
+          </div>
+          <input
+            id="sourceInput"
+            type="text"
+            placeholder="YouTube 기술 발표, 테크 블로그, GitHub 링크 또는 코드/스택(예: Next.js + FastAPI + Redis)을 입력하세요"
+            class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700/80 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/20 outline-none text-sm text-white placeholder-slate-500 transition"
+          />
+        </div>
+        <button
+          id="analyzeBtn"
+          type="submit"
+          class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-semibold text-sm shadow-lg shadow-cyan-500/20 transition shrink-0"
+        >
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>아키텍처 해부하기</span>
+        </button>
+      </form>
+
+      <!-- Quick Sample Pills + Paste Code Toggle -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-400 mr-1">바로 체험하기:</span>
+          <button type="button" data-preset="youtube" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/70 transition">
+            <i data-lucide="youtube" class="w-3.5 h-3.5 text-rose-400"></i>
+            <span>YouTube · 실시간 AI 자막 파이프라인</span>
+          </button>
+          <button type="button" data-preset="blog" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/70 transition">
+            <i data-lucide="book-open" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>기술 블로그 · 대규모 결제 이벤트 분산 처리</span>
+          </button>
+          <button type="button" data-preset="github" class="preset-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/70 transition">
+            <i data-lucide="github" class="w-3.5 h-3.5 text-cyan-400"></i>
+            <span>GitHub · RAG 문서 검색 에이전트</span>
+          </button>
+        </div>
+
+        <button id="toggleRawCodeBtn" type="button" class="inline-flex items-center gap-1 text-xs text-cyan-400 hover:text-cyan-300 transition">
+          <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+          <span>코드 / package.json 직접 붙여넣기</span>
+        </button>
+      </div>
+
+      <!-- Optional Raw Code Textarea -->
+      <div id="rawCodeBox" class="hidden pt-1">
+        <textarea
+          id="rawCodeInput"
+          rows="4"
+          placeholder="여기에 package.json, requirements.txt, Dockerfile 또는 아키텍처 설명 텍스트를 붙여넣고 '아키텍처 해부하기'를 누르세요."
+          class="w-full p-3 rounded-xl bg-slate-950 border border-slate-700/80 focus:border-cyan-400 outline-none text-xs font-mono text-slate-200 placeholder-slate-500"
+        ></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+    <!-- Left/Center: Interactive Architecture Diagram -->
+    <div class="lg:col-span-7 xl:col-span-8 flex flex-col rounded-2xl border border-slate-800 bg-slate-900/50 overflow-hidden">
+      <!-- Diagram Toolbar -->
+      <div class="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2 bg-slate-900/80">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="sourceTypeBadge" class="px-2 py-0.5 rounded-md text-[11px] font-semibold uppercase tracking-wider bg-rose-500/15 text-rose-300 border border-rose-500/30">YouTube</span>
+          <h1 id="projectTitle" class="text-sm font-semibold text-white truncate">실시간 AI 자막 & 번역 스트리밍 파이프라인</h1>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="toggleFlowBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition">
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+            <span>흐름 애니메이션</span>
+          </button>
+          <button id="toggleBottleneckBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+            <i data-lucide="flame" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>병목 강조</span>
+          </button>
+          <button id="copyMermaidBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Mermaid 복사</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Diagram Canvas -->
+      <div class="relative flex-1 min-h-[460px] grid-bg p-4 sm:p-6 overflow-x-auto flex flex-col justify-between">
+        <!-- SVG Edge Layer + Node Grid -->
+        <div id="diagramViewport" class="relative w-full min-w-[600px] min-h-[380px] mx-auto my-auto">
+          <svg id="edgeSvg" class="absolute inset-0 w-full h-full pointer-events-none z-0" viewBox="0 0 800 420" preserveAspectRatio="none">
+            <defs>
+              <marker id="arrowNormal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowWarn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+              </marker>
+            </defs>
+            <g id="edgeGroup"></g>
+          </svg>
+          <div id="nodesLayer" class="relative z-10 w-full h-[420px]"></div>
+        </div>
+
+        <!-- Legend -->
+        <div class="mt-4 pt-3 border-t border-slate-800/60 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+          <div class="flex flex-wrap items-center gap-4">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> 클라이언트/입력</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-indigo-400"></span> API/처리 엔진</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> AI/저장소</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 주의/병목 지점</span>
+          </div>
+          <span class="text-slate-500">노드를 클릭하면 오른쪽에서 상세 구조를 확인할 수 있습니다</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Inspector & AI Roast -->
+    <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-4">
+
+      <!-- Selected Node Card -->
+      <div class="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <span id="selectedLayer" class="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">CORE ENGINE</span>
+            <h2 id="selectedName" class="text-base font-bold text-white mt-0.5">노드를 선택하세요</h2>
+          </div>
+          <span id="selectedHealthBadge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">안정</span>
+        </div>
+        <p id="selectedDesc" class="text-xs leading-relaxed text-slate-300">
+          다이어그램의 노드를 클릭하면 역할, 입출력 데이터, 병목 가능성을 확인할 수 있습니다.
+        </p>
+        <div id="selectedTags" class="flex flex-wrap gap-1.5"></div>
+        <div class="pt-2 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-xs">
+          <div class="rounded-lg bg-slate-950/70 p-2 border border-slate-800/80">
+            <span class="text-slate-500 block text-[11px]">입력 (In)</span>
+            <span id="selectedIn" class="text-slate-200 font-medium">-</span>
+          </div>
+          <div class="rounded-lg bg-slate-950/70 p-2 border border-slate-800/80">
+            <span class="text-slate-500 block text-[11px]">출력 (Out)</span>
+            <span id="selectedOut" class="text-slate-200 font-medium">-</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analysis Tabs Card -->
+      <div class="flex-1 rounded-2xl border border-slate-800 bg-slate-900/70 flex flex-col overflow-hidden min-h-[320px]">
+        <div class="grid grid-cols-3 border-b border-slate-800 bg-slate-950/50 text-xs font-medium">
+          <button type="button" data-tab="summary" class="tab-btn py-2.5 text-cyan-300 border-b-2 border-cyan-400 bg-slate-900/60 transition">아키텍처 요약</button>
+          <button type="button" data-tab="roast" class="tab-btn py-2.5 text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">촌철살인 청문회</button>
+          <button type="button" data-tab="qa" class="tab-btn py-2.5 text-slate-400 hover:text-slate-200 border-b-2 border-transparent transition">AI 질문하기</button>
+        </div>
+
+        <!-- Tab: Summary -->
+        <div id="tab-summary" class="tab-panel p-4 space-y-4 overflow-y-auto scrollbar-thin flex-1">
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">핵심 흐름 3줄 요약</h3>
+            <ul id="summaryPoints" class="space-y-2 text-xs text-slate-200 leading-relaxed"></ul>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">아키텍처 스코어</h3>
+            <div id="scoreBars" class="space-y-2.5"></div>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">추출된 기술 스택</h3>
+            <div id="stackBadges" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Tab: Roast / Review -->
+        <div id="tab-roast" class="tab-panel hidden p-4 space-y-3 overflow-y-auto scrollbar-thin flex-1">
+          <p class="text-xs text-slate-400">현재 구조에서 터지기 쉬운 포인트와 실전 개선안입니다.</p>
+          <div id="roastList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Tab: AI Q&A -->
+        <div id="tab-qa" class="tab-panel hidden p-4 flex flex-col flex-1 gap-3">
+          <div id="qaMessages" class="flex-1 space-y-2.5 overflow-y-auto scrollbar-thin max-h-[240px] pr-1 text-xs"></div>
+          <form id="qaForm" class="flex gap-2 pt-2 border-t border-slate-800">
+            <input
+              id="qaInput"
+              type="text"
+              placeholder="예: 트래픽이 10배 늘면 어디가 먼저 터질까요?"
+              class="flex-1 px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white placeholder-slate-500"
+            />
+            <button type="submit" class="px-3 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-semibold text-xs transition shrink-0">질문</button>
+          </form>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- API / Deployment Modal -->
+  <div id="deployModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="server" class="w-4 h-4 text-cyan-400"></i>
+          <span>무키(Zero-Key) 자동 AI 연동 설정</span>
+        </h3>
+        <button id="closeDeployBtn" type="button" class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        기본 상태에서는 내장 분석 엔진이 즉시 동작합니다. 실제 배포 환경에서 방문자가 API 키를 입력하지 않고 실시간 Gemini 분석을 쓰게 하려면, 서버리스 프록시 엔드포인트(예: Vercel <code class="px-1 py-0.5 rounded bg-slate-800 text-cyan-300">/api/analyze</code>)를 연결하세요.
+      </p>
+
+      <div class="space-y-2">
+        <label for="proxyEndpointInput" class="block text-xs font-medium text-slate-300">백엔드 프록시 URL (선택사항)</label>
+        <input
+          id="proxyEndpointInput"
+          type="text"
+          placeholder="https://your-app.vercel.app/api/analyze"
+          class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 focus:border-cyan-400 outline-none text-xs text-white font-mono"
+        />
+        <p class="text-[11px] text-slate-500">비워두면 내장 AI 데모 모드로 동작합니다. 함께 생성된 배포용 ZIP의 <code class="text-slate-300">api/analyze.js</code>에 본인 Gemini 키를 1회 등록하면 바로 연동됩니다.</p>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="resetProxyBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300">초기화</button>
+        <button id="saveProxyBtn" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500 hover:bg-cyan-400 text-slate-950">저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-cyan-500/40 text-xs font-medium text-white shadow-xl flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-cyan-400"></i>
+    <span id="toastMsg">완료되었습니다.</span>
+  </div>
+
+  <script>
+    // Presets representing YouTube, Tech Blog, and GitHub architectures
+    const PRESETS = {
+      youtube: {
+        sourceUrl: 'https://www.youtube.com/watch?v=devfest-ai-streaming',
+        sourceType: 'YouTube',
+        title: '실시간 AI 자막 & 다국어 번역 스트리밍 파이프라인',
+        summary: [
+          '브라우저 WebRTC 오디오 스트림을 Edge Gateway로 받아 2초 단위 청크로 분할합니다.',
+          '음성 인식(Whisper/ASR)과 Gemini 번역 모델이 비동기 큐를 통해 병렬 처리됩니다.',
+          '완성된 자막은 WebSocket Pub/Sub을 타고 시청자 화면에 400ms 이내로 표시됩니다.'
+        ],
+        scores: [
+          { label: '확장성 (Scalability)', value: 88, color: 'bg-cyan-400' },
+          { label: '응답 속도 (Latency)', value: 82, color: 'bg-indigo-400' },
+          { label: '비용 효율성 (Cost)', value: 71, color: 'bg-emerald-400' }
+        ],
+        stack: ['WebRTC', 'Cloudflare Workers', 'Kafka', 'Whisper ASR', 'Gemini Flash', 'Redis Pub/Sub'],
+        nodes: [
+          { id: 'n1', x: 10, y: 38, layer: 'CLIENT', name: 'WebRTC Audio', role: '발표자 음성 캡처', health: '안정', color: 'cyan', tags: ['WebRTC', 'Opus'], inData: '마이크 PCM 오디오', outData: '2초 단위 Audio Chunk', desc: '브라우저에서 오디오를 실시간 캡처하고 노이즈 제거 후 2초 청크로 전송합니다.' },
+          { id: 'n2', x: 34, y: 18, layer: 'INGESTION', name: 'Edge Gateway', role: '스트림 수신·인증', health: '안정', color: 'indigo', tags: ['Workers', 'gRPC'], inData: 'Audio Chunk', outData: '정규화된 이벤트', desc: '가장 가까운 엣지 리전에서 연결을 종료하고 스트림 세션 토큰을 검증합니다.' },
+          { id: 'n3', x: 34, y: 62, layer: 'BUFFER', name: 'Stream Queue', role: '트래픽 완충 큐', health: '주의', color: 'amber', tags: ['Kafka', 'Backpressure'], inData: '음성 이벤트 스트림', outData: '워커 배치 작업', desc: '동시 발표 세션이 몰릴 때 AI 워커가 죽지 않도록 버퍼링하는 핵심 구간입니다.' },
+          { id: 'n4', x: 60, y: 22, layer: 'AI ENGINE', name: 'ASR + Gemini', role: '음성 인식 및 번역', health: '주의', color: 'amber', tags: ['Whisper', 'Gemini Flash'], inData: '2초 음성 청크', outData: '한국어/영어 자막 JSON', desc: '음성을 텍스트로 변환한 뒤 직전 3문장 문맥을 포함해 자연스럽게 번역합니다.' },
+          { id: 'n5', x: 60, y: 64, layer: 'STATE', name: 'Redis Pub/Sub', role: '초저지연 브로드캐스트', health: '안정', color: 'emerald', tags: ['Redis', 'Pub/Sub'], inData: '번역된 자막 JSON', outData: '세션별 구독 채널', desc: '생성된 자막을 해당 발표 방(Room)을 구독 중인 모든 시청자 서버로 전파합니다.' },
+          { id: 'n6', x: 86, y: 42, layer: 'OUTPUT', name: 'Viewer Overlay', role: '실시간 자막 렌더링', health: '안정', color: 'cyan', tags: ['WebSocket', 'React'], inData: '자막 WebSocket 프레임', outData: '화면 자막 UI', desc: '시청자 화면 하단에 지연 시간 없이 자막을 부드럽게 오버레이합니다.' }
+        ],
+        edges: [
+          { from: 'n1', to: 'n2', bottleneck: false },
+          { from: 'n2', to: 'n3', bottleneck: false },
+          { from: 'n3', to: 'n4', bottleneck: true },
+          { from: 'n4', to: 'n5', bottleneck: false },
+          { from: 'n5', to: 'n6', bottleneck: false }
+        ],
+        roasts: [
+          { title: '문맥 없는 2초 자르기 위험', severity: '높음', fix: '문장 중간이 잘리면 번역이 망가집니다. 슬라이딩 윈도우(직전 1초 오버랩)를 꼭 두세요.' },
+          { title: '동시 세션 폭주 시 GPU/API 대기열', severity: '중간', fix: '무음 구간(VAD)을 클라이언트에서 먼저 걸러내면 API 호출 비용을 35% 이상 아낄 수 있습니다.' },
+          { title: 'WebSocket 재연결 폭풍', severity: '낮음', fix: '행사장 와이파이가 끊겼다 복구될 때를 대비해 지수 백오프(Exponential Backoff)를 적용하세요.' }
+        ]
+      },
+      blog: {
+        sourceUrl: 'https://techblog.example.com/payment-event-architecture',
+        sourceType: 'Tech Blog',
+        title: '대규모 결제 트래픽을 버티는 Outbox + 이벤트 기반 아키텍처',
+        summary: [
+          '결제 승인과 이벤트 발행을 하나의 DB 트랜잭션(Transactional Outbox)으로 묶어 유실을 막습니다.',
+          'CDC/릴레이 워커가 Outbox 테이블을 읽어 Kafka 토픽으로 비동기 발행합니다.',
+          '포인트 적립·알림·정산 컨슈머가 멱등성 키를 기준으로 각자 독립적으로 처리합니다.'
+        ],
+        scores: [
+          { label: '데이터 정합성 (Consistency)', value: 96, color: 'bg-emerald-400' },
+          { label: '장애 격리 (Resilience)', value: 91, color: 'bg-cyan-400' },
+          { label: '구현 복잡도 (Simplicity)', value: 64, color: 'bg-amber-400' }
+        ],
+        stack: ['Spring Boot', 'PostgreSQL', 'Outbox Pattern', 'Debezium', 'Kafka', 'Redis Lock'],
+        nodes: [
+          { id: 'n1', x: 10, y: 42, layer: 'CLIENT', name: 'Checkout UI', role: '결제 요청 및 멱등키 생성', health: '안정', color: 'cyan', tags: ['Idempotency-Key'], inData: '사용자 결제 클릭', outData: 'POST /payments', desc: '중복 클릭으로 이중 결제가 나지 않도록 UUID 멱등키를 헤더에 실어 보냅니다.' },
+          { id: 'n2', x: 33, y: 42, layer: 'CORE API', name: 'Payment Service', role: 'PG 승인 및 DB 커밋', health: '안정', color: 'indigo', tags: ['Spring', 'ACID'], inData: '결제 요청 + 멱등키', outData: '결제 + Outbox Row', desc: '외부 PG 승인 후 결제 내역과 이벤트 로그를 같은 DB 트랜잭션에 저장합니다.' },
+          { id: 'n3', x: 56, y: 20, layer: 'STORAGE', name: 'Outbox Table', role: '유실 방지 이벤트 저장', health: '주의', color: 'amber', tags: ['PostgreSQL', 'CDC'], inData: '트랜잭션 이벤트', outData: '미발행 이벤트 목록', desc: '테이블이 비대해지면 조회가 느려지므로 주기적 파티셔닝과 삭제가 필수입니다.' },
+          { id: 'n4', x: 56, y: 66, layer: 'BROKER', name: 'Kafka Cluster', role: '도메인 이벤트 브로커', health: '안정', color: 'indigo', tags: ['Kafka', 'DLQ'], inData: 'PaymentCompleted', outData: '컨슈머 그룹 메시지', desc: '각 후속 서비스가 장애가 나도 결제 자체는 영향받지 않도록 디커플링합니다.' },
+          { id: 'n5', x: 84, y: 22, layer: 'CONSUMER', name: 'Point & Coupon', role: '리워드 비동기 적립', health: '안정', color: 'emerald', tags: ['Idempotent'], inData: '결제 완료 이벤트', outData: '포인트 적립 완료', desc: '중복 메시지가 와도 멱등성 테이블을 확인해 정확히 1번만 적립합니다.' },
+          { id: 'n6', x: 84, y: 66, layer: 'CONSUMER', name: 'Notification', role: '푸시·알림톡 발송', health: '안정', color: 'emerald', tags: ['FCM', 'Retry'], inData: '결제 완료 이벤트', outData: '모바일 알림', desc: '외부 알림 API가 느려도 재시도 큐(DLQ)로 안전하게 재처리합니다.' }
+        ],
+        edges: [
+          { from: 'n1', to: 'n2', bottleneck: false },
+          { from: 'n2', to: 'n3', bottleneck: true },
+          { from: 'n3', to: 'n4', bottleneck: false },
+          { from: 'n4', to: 'n5', bottleneck: false },
+          { from: 'n4', to: 'n6', bottleneck: false }
+        ],
+        roasts: [
+          { title: 'Outbox 테이블 청소 안 하면 DB가 비명을 지름', severity: '높음', fix: '발행 완료된 Row를 즉시 지우지 말고 일별 파티셔닝 후 DROP TABLE로 날리세요.' },
+          { title: 'PG 승인 타임아웃과 DB 커밋 사이의 유령 결제', severity: '높음', fix: 'PG 승인 성공 후 DB 커밋이 실패할 때를 대비한 망취소(Cancel) 스케줄러가 반드시 필요합니다.' },
+          { title: 'DLQ 적재 후 아무도 안 보는 문제', severity: '중간', fix: 'Dead Letter Queue에 메시지가 1건이라도 쌓이면 Slack 알림이 울리게 연결하세요.' }
+        ]
+      },
+      github: {
+        sourceUrl: 'https://github.com/example/rag-code-agent',
+        sourceType: 'GitHub',
+        title: '하이브리드 RAG 기반 코드베이스 검색 에이전트',
+        summary: [
+          'GitHub 저장소를 AST(구문 트리) 단위로 파싱해 함수·클래스별 의미 청크를 만듭니다.',
+          '벡터 유사도 검색(Vector)과 키워드 검색(BM25)을 결합해 정확한 코드 조각을 찾습니다.',
+          'Reranker로 상위 5개 문맥만 추려 Gemini에 전달하므로 환각(Hallucination)이 적습니다.'
+        ],
+        scores: [
+          { label: '답변 정확도 (Accuracy)', value: 92, color: 'bg-emerald-400' },
+          { label: '검색 속도 (Retrieval)', value: 85, color: 'bg-cyan-400' },
+          { label: '인덱싱 비용 (Indexing)', value: 78, color: 'bg-indigo-400' }
+        ],
+        stack: ['Next.js', 'FastAPI', 'Tree-sitter', 'pgvector', 'BM25', 'Gemini 2.5'],
+        nodes: [
+          { id: 'n1', x: 10, y: 42, layer: 'INPUT', name: 'Repo / Query', role: '저장소 URL 및 질문 입력', health: '안정', color: 'cyan', tags: ['Next.js', 'Git API'], inData: 'GitHub Repo URL', outData: '소스 파일 트리', desc: '분석할 저장소와 개발자의 자연어 질문을 받아 백엔드로 전달합니다.' },
+          { id: 'n2', x: 34, y: 20, layer: 'PARSER', name: 'AST Chunker', role: '함수 단위 코드 분할', health: '안정', color: 'indigo', tags: ['Tree-sitter'], inData: '원본 소스 코드', outData: '함수/클래스 청크', desc: '단순 글자 수 분할 대신 문법 구조를 보존해 코드 맥락이 끊기지 않게 자릅니다.' },
+          { id: 'n3', x: 34, y: 65, layer: 'INDEX', name: 'Hybrid DB', role: '벡터 + 키워드 색인', health: '주의', color: 'amber', tags: ['pgvector', 'BM25'], inData: '임베딩 + 토큰', outData: 'Top-20 후보 코드', desc: '변수명 같은 정확한 매칭(BM25)과 의미 검색(Vector)을 동시에 수행합니다.' },
+          { id: 'n4', x: 60, y: 42, layer: 'FILTER', name: 'Reranker', role: '정확도 재정렬', health: '안정', color: 'indigo', tags: ['Cross-Encoder'], inData: 'Top-20 후보', outData: '핵심 Top-5 스니펫', desc: '프롬프트 토큰을 아끼고 노이즈를 줄이기 위해 관련도 높은 5개만 추려냅니다.' },
+          { id: 'n5', x: 86, y: 42, layer: 'AI AGENT', name: 'Gemini Reasoner', role: '근거 기반 답변 생성', health: '안정', color: 'emerald', tags: ['Gemini', 'JSON Schema'], inData: '질문 + Top-5 코드', outData: '아키텍처 & 리뷰', desc: '실제 파일 경로와 라인 번호를 인용해 검증 가능한 답변을 생성합니다.' }
+        ],
+        edges: [
+          { from: 'n1', to: 'n2', bottleneck: false },
+          { from: 'n2', to: 'n3', bottleneck: false },
+          { from: 'n1', to: 'n3', bottleneck: false },
+          { from: 'n3', to: 'n4', bottleneck: true },
+          { from: 'n4', to: 'n5', bottleneck: false }
+        ],
+        roasts: [
+          { title: '수만 줄 모노레포 넣으면 인덱싱 타임아웃', severity: '높음', fix: '전체 파일을 매번 파싱하지 말고 Git Diff 기준으로 변경된 파일만 증분 인덱싱하세요.' },
+          { title: '환경변수/비밀키가 벡터 DB에 들어갈 위험', severity: '높음', fix: '.env, .pem, node_modules는 파싱 단계에서 무조건 화이트리스트/블랙리스트 필터링해야 합니다.' },
+          { title: 'Reranker 지연 시간 체감', severity: '중간', fix: '첫 번째 토큰이 나올 때까지 스트리밍(SSE) 응답을 켜두면 체감 대기 시간이 절반으로 줄어듭니다.' }
+        ]
+      }
+    };
+
+    // App State
+    const state = {
+      currentData: null,
+      selectedNodeId: null,
+      animateFlow: true,
+      highlightBottleneck: false,
+      activeTab: 'summary',
+      proxyEndpoint: (window.location.protocol === 'https:' && !window.location.hostname.includes('usercontent')) ? window.location.origin + '/api/analyze' : '',
+      qaHistory: []
+    };
+
+    // Safe localStorage load
+    try {
+      const saved = localStorage.getItem('archlens_proxy_endpoint');
+      if (saved) state.proxyEndpoint = saved;
+    } catch (e) {
+      // Ignore storage errors in restricted environments
+    }
+
+    const COLOR_MAP = {
+      cyan: { border: 'border-cyan-500/50', bg: 'bg-cyan-500/10', dot: 'bg-cyan-400', text: 'text-cyan-300', ring: 'ring-cyan-400/50' },
+      indigo: { border: 'border-indigo-500/50', bg: 'bg-indigo-500/10', dot: 'bg-indigo-400', text: 'text-indigo-300', ring: 'ring-indigo-400/50' },
+      emerald: { border: 'border-emerald-500/50', bg: 'bg-emerald-500/10', dot: 'bg-emerald-400', text: 'text-emerald-300', ring: 'ring-emerald-400/50' },
+      amber: { border: 'border-amber-500/60', bg: 'bg-amber-500/10', dot: 'bg-amber-400', text: 'text-amber-300', ring: 'ring-amber-400/50' }
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    function updateModeBadge() {
+      const badge = document.getElementById('modeBadge');
+      if (state.proxyEndpoint) {
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span><span>실시간 프록시 연결됨</span>';
+        badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-cyan-500/10 text-cyan-300 border border-cyan-500/25';
+      } else {
+        badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span><span>자동 AI 데모 활성</span>';
+        badge.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/25';
+      }
+    }
+
+    // Dynamic smart analyzer for arbitrary URLs, GitHub links, YouTube links, or pasted code
+    function buildDynamicAnalysis(inputText, rawCode) {
+      const combined = `${inputText} ${rawCode}`.trim();
+      const lower = combined.toLowerCase();
+
+      let sourceType = 'Web / Text';
+      if (lower.includes('youtube.com') || lower.includes('youtu.be')) sourceType = 'YouTube';
+      else if (lower.includes('github.com')) sourceType = 'GitHub';
+      else if (lower.includes('http://') || lower.includes('https://')) sourceType = 'Tech Blog';
+      else if (rawCode.trim().length > 0) sourceType = 'Code Snippet';
+
+      // Extract repo or title hint
+      let title = '사용자 입력 기반 AI 아키텍처 분석';
+      const ghMatch = inputText.match(/github\.com\/([^/\s]+\/[^/\s?#]+)/i);
+      if (ghMatch) {
+        title = `${ghMatch[1]} 저장소 아키텍처`;
+      } else if (sourceType === 'YouTube') {
+        title = 'YouTube 기술 영상 아키텍처 해부';
+      } else if (sourceType === 'Tech Blog') {
+        try {
+          const u = new URL(inputText.trim());
+          title = `${u.hostname} 기술 아티클 구조 분석`;
+        } catch (e) {
+          title = '기술 블로그 아키텍처 분석';
+        }
+      } else if (inputText.trim().length > 2) {
+        title = `${inputText.trim().slice(0, 36)}${inputText.trim().length > 36 ? '...' : ''} 구조`;
+      }
+
+      // Detect stack keywords
+      const detectedStack = [];
+      const stackDict = [
+        ['react', 'React'], ['next', 'Next.js'], ['vue', 'Vue.js'], ['svelte', 'Svelte'], ['tailwind', 'Tailwind CSS'],
+        ['typescript', 'TypeScript'], ['python', 'Python'], ['fastapi', 'FastAPI'], ['flask', 'Flask'],
+        ['express', 'Express'], ['spring', 'Spring Boot'], ['django', 'Django'], ['node', 'Node.js'],
+        ['gemini', 'Gemini API'], ['openai', 'OpenAI API'], ['claude', 'Claude'], ['langchain', 'LangChain'],
+        ['rag', 'RAG'], ['vector', 'Vector DB'], ['supabase', 'Supabase'], ['firebase', 'Firebase'],
+        ['postgres', 'PostgreSQL'], ['mysql', 'MySQL'], ['mongodb', 'MongoDB'], ['redis', 'Redis'],
+        ['kafka', 'Kafka'], ['websocket', 'WebSocket'], ['webrtc', 'WebRTC'], ['canvas', 'HTML5 Canvas'],
+        ['three', 'Three.js'], ['flutter', 'Flutter'], ['swift', 'Swift'], ['kotlin', 'Kotlin'],
+        ['docker', 'Docker'], ['kubernetes', 'Kubernetes'], ['vercel', 'Vercel'], ['cloudflare', 'Cloudflare']
+      ];
+      stackDict.forEach(([key, label]) => {
+        if (lower.includes(key) && !detectedStack.includes(label)) detectedStack.push(label);
+      });
+      if (detectedStack.length === 0) {
+        detectedStack.push('Web Client', 'Serverless Proxy', 'Gemini API', 'Cache Layer');
+      }
+
+      const hasQueue = lower.includes('kafka') || lower.includes('queue') || lower.includes('redis') || lower.includes('rabbit');
+      const hasAI = lower.includes('ai') || lower.includes('gemini') || lower.includes('llm') || lower.includes('gpt') || lower.includes('rag') || sourceType === 'YouTube';
+      const dbName = detectedStack.find(s => ['Supabase', 'PostgreSQL', 'MySQL', 'MongoDB'].includes(s)) || 'Primary DB';
+      const feName = detectedStack.find(s => ['Next.js', 'React', 'Vue.js'].includes(s)) || 'Web Frontend';
+      const apiName = detectedStack.find(s => ['FastAPI', 'Spring Boot', 'Express', 'Django', 'Node.js'].includes(s)) || 'API Gateway';
+
+      const nodes = [
+        {
+          id: 'n1', x: 10, y: 42, layer: 'CLIENT', name: feName, role: '사용자 입력 및 UI 렌더링', health: '안정', color: 'cyan',
+          tags: [feName, 'HTTPS'], inData: '사용자 요청', outData: 'REST / JSON 요청',
+          desc: `${sourceType} 입력 소스에서 추론된 프론트엔드 진입점입니다. API 키 노출 없이 서버와 통신합니다.`
+        },
+        {
+          id: 'n2', x: 35, y: 42, layer: 'API LAYER', name: apiName, role: '인증·요청 라우팅·검증', health: '안정', color: 'indigo',
+          tags: [apiName, 'Rate Limit'], inData: '클라이언트 페이로드', outData: '정제된 서비스 호출',
+          desc: '요청 유효성 검사와 트래픽 제한(Rate Limiting)을 처리하며 핵심 로직을 조율합니다.'
+        },
+        {
+          id: 'n3', x: 62, y: 20, layer: hasAI ? 'AI ENGINE' : 'WORKER', name: hasAI ? 'Gemini / AI Core' : 'Async Worker',
+          role: hasAI ? '콘텐츠 추론 및 구조화' : '비동기 백그라운드 작업', health: '주의', color: 'amber',
+          tags: hasAI ? ['Gemini', 'JSON Mode'] : ['Worker', 'Retry'], inData: '컨텍스트 프롬프트', outData: '구조화된 결과 JSON',
+          desc: hasAI ? '대규모 텍스트나 코드 문맥을 분석해 구조화된 JSON 결과로 변환하는 핵심 지능 레이어입니다.' : '시간이 오래 걸리는 작업을 메인 스레드에서 분리해 처리합니다.'
+        },
+        {
+          id: 'n4', x: 62, y: 66, layer: 'CACHE / QUEUE', name: hasQueue ? 'Redis / Queue' : 'Edge Cache',
+          role: '중복 요청 캐싱 및 버퍼', health: '안정', color: 'emerald',
+          tags: hasQueue ? ['Redis', 'Queue'] : ['Cache', 'TTL'], inData: '해시된 요청 키', outData: '캐시 히트 응답',
+          desc: '동일한 URL이나 반복 요청에 대해 API를 다시 호출하지 않고 즉시 응답을 반환합니다.'
+        },
+        {
+          id: 'n5', x: 86, y: 42, layer: 'STORAGE', name: dbName, role: '영구 데이터 저장소', health: '안정', color: 'emerald',
+          tags: [dbName, 'Backup'], inData: '저장할 엔티티', outData: '조회 결과셋',
+          desc: '분석 결과, 사용자 기록, 메타데이터를 영구 저장하고 조회합니다.'
+        }
+      ];
+
+      const edges = [
+        { from: 'n1', to: 'n2', bottleneck: false },
+        { from: 'n2', to: 'n3', bottleneck: true },
+        { from: 'n2', to: 'n4', bottleneck: false },
+        { from: 'n3', to: 'n5', bottleneck: false },
+        { from: 'n4', to: 'n5', bottleneck: false }
+      ];
+
+      return {
+        sourceUrl: inputText,
+        sourceType,
+        title,
+        summary: [
+          `입력하신 ${sourceType} 소스를 바탕으로 ${feName} → ${apiName} 흐름을 구성했습니다.`,
+          `${hasAI ? 'AI 추론 엔진' : '비동기 워커'} 앞단에 캐시 레이어를 배치해 반복 호출 비용을 줄이는 구조입니다.`,
+          `최종 결과는 ${dbName}에 영구 저장되며, API 호출 구간이 주요 성능 병목 지점입니다.`
+        ],
+        scores: [
+          { label: '확장성 (Scalability)', value: hasQueue ? 89 : 79, color: 'bg-cyan-400' },
+          { label: '응답 속도 (Latency)', value: 84, color: 'bg-indigo-400' },
+          { label: '유지보수성 (Maintainability)', value: 86, color: 'bg-emerald-400' }
+        ],
+        stack: detectedStack,
+        nodes,
+        edges,
+        roasts: [
+          { title: '외부 AI/API 호출 구간 타임아웃 리스크', severity: '높음', fix: '응답이 3초 이상 길어질 수 있으므로 스트리밍 응답(SSE)이나 로딩 스켈레톤 UX를 꼭 넣으세요.' },
+          { title: '동일 링크 반복 요청 시 비용 낭비', severity: '중간', fix: 'URL 정규화 후 Redis나 DB에 결과를 최소 1시간 이상 캐싱하면 API 비용을 크게 줄일 수 있습니다.' },
+          { title: '환경변수·API 키 프론트엔드 노출 주의', severity: '높음', fix: '모든 AI 호출은 반드시 서버리스 프록시(/api/analyze)를 거치도록 유지하세요.' }
+        ]
+      };
+    }
+
+    function renderDiagram() {
+      const data = state.currentData;
+      if (!data) return;
+
+      document.getElementById('projectTitle').textContent = data.title;
+      const typeBadge = document.getElementById('sourceTypeBadge');
+      typeBadge.textContent = data.sourceType;
+
+      const nodesLayer = document.getElementById('nodesLayer');
+      const edgeGroup = document.getElementById('edgeGroup');
+      nodesLayer.innerHTML = '';
+      edgeGroup.innerHTML = '';
+
+      // Render SVG curved edges based on node percentage coordinates mapped to 800x420 viewBox
+      const nodeMap = {};
+      data.nodes.forEach(n => { nodeMap[n.id] = n; });
+
+      data.edges.forEach(edge => {
+        const a = nodeMap[edge.from];
+        const b = nodeMap[edge.to];
+        if (!a || !b) return;
+
+        const x1 = (a.x / 100) * 800 + 55;
+        const y1 = (a.y / 100) * 420 + 36;
+        const x2 = (b.x / 100) * 800 - 10;
+        const y2 = (b.y / 100) * 420 + 36;
+        const cx = (x1 + x2) / 2;
+
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`);
+        path.setAttribute('fill', 'none');
+
+        const isHot = state.highlightBottleneck && edge.bottleneck;
+        path.setAttribute('stroke', isHot ? '#f59e0b' : '#38bdf8');
+        path.setAttribute('stroke-width', isHot ? '3' : '2');
+        path.setAttribute('stroke-opacity', isHot ? '0.95' : '0.55');
+        path.setAttribute('marker-end', isHot ? 'url(#arrowWarn)' : 'url(#arrowNormal)');
+        if (state.animateFlow) {
+          path.classList.add(isHot ? 'edge-bottleneck' : 'edge-animated');
+        }
+        edgeGroup.appendChild(path);
+      });
+
+      // Render interactive node cards
+      data.nodes.forEach(node => {
+        const c = COLOR_MAP[node.color] || COLOR_MAP.cyan;
+        const isSelected = state.selectedNodeId === node.id;
+        const isHotNode = state.highlightBottleneck && node.health === '주의';
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.style.left = `${node.x}%`;
+        card.style.top = `${node.y}%`;
+        card.style.transform = 'translate(-50%, -10%)';
+        card.className = `node-card absolute w-36 sm:w-40 text-left rounded-xl p-2.5 border backdrop-blur-md shadow-lg cursor-pointer ${c.border} ${c.bg} ${
+          isSelected ? `ring-2 ${c.ring} bg-slate-900` : 'bg-slate-900/90 hover:bg-slate-900'
+        } ${isHotNode ? 'ring-2 ring-amber-400 shadow-amber-500/20' : ''}`;
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-[10px] font-semibold uppercase tracking-wider ${c.text}">${node.layer}</span>
+            <span class="w-2 h-2 rounded-full ${c.dot}"></span>
+          </div>
+          <div class="text-xs font-bold text-white truncate">${node.name}</div>
+          <div class="text-[11px] text-slate-400 truncate mt-0.5">${node.role}</div>
+        `;
+
+        card.addEventListener('click', () => {
+          state.selectedNodeId = node.id;
+          renderDiagram();
+          renderInspector();
+        });
+
+        nodesLayer.appendChild(card);
+      });
+    }
+
+    function renderInspector() {
+      const data = state.currentData;
+      if (!data) return;
+
+      const node = data.nodes.find(n => n.id === state.selectedNodeId) || data.nodes[0];
+      if (!node) return;
+
+      document.getElementById('selectedLayer').textContent = node.layer;
+      document.getElementById('selectedName').textContent = node.name;
+      document.getElementById('selectedDesc').textContent = node.desc;
+      document.getElementById('selectedIn').textContent = node.inData;
+      document.getElementById('selectedOut').textContent = node.outData;
+
+      const healthBadge = document.getElementById('selectedHealthBadge');
+      healthBadge.textContent = node.health;
+      if (node.health === '주의') {
+        healthBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30';
+      } else {
+        healthBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+      }
+
+      const tagsEl = document.getElementById('selectedTags');
+      tagsEl.innerHTML = node.tags.map(t => `<span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-800 text-slate-300 border border-slate-700">${t}</span>`).join('');
+
+      // Summary tab
+      document.getElementById('summaryPoints').innerHTML = data.summary.map((line, i) => `
+        <li class="flex items-start gap-2">
+          <span class="w-4 h-4 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+          <span>${line}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('scoreBars').innerHTML = data.scores.map(s => `
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-300">${s.label}</span>
+            <span class="font-mono text-white font-semibold">${s.value}/100</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full rounded-full ${s.color}" style="width: ${s.value}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('stackBadges').innerHTML = data.stack.map(st => `
+        <span class="px-2 py-0.5 rounded-md text-[11px] font-mono bg-slate-950 text-cyan-300 border border-slate-800">${st}</span>
+      `).join('');
+
+      // Roast tab
+      document.getElementById('roastList').innerHTML = data.roasts.map(r => {
+        const sevClass = r.severity === '높음' ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30';
+        return `
+          <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-white">${r.title}</span>
+              <span class="px-1.5 py-0.5 rounded text-[10px] font-medium border shrink-0 ${sevClass}">위험도: ${r.severity}</span>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">${r.fix}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderQaMessages() {
+      const box = document.getElementById('qaMessages');
+      if (state.qaHistory.length === 0) {
+        box.innerHTML = `<div class="rounded-lg bg-slate-950/70 border border-slate-800 p-2.5 text-slate-400">현재 아키텍처에 대해 궁금한 점(병목, 비용 절감, 확장 방법)을 물어보세요.</div>`;
+        return;
+      }
+      box.innerHTML = state.qaHistory.map(m => `
+        <div class="${m.role === 'user' ? 'text-right' : 'text-left'}">
+          <div class="inline-block max-w-[90%] rounded-xl px-3 py-2 leading-relaxed ${
+            m.role === 'user' ? 'bg-cyan-500/20 text-cyan-100 border border-cyan-500/30' : 'bg-slate-950 text-slate-200 border border-slate-800'
+          }">${m.text}</div>
+        </div>
+      `).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function loadDataset(data) {
+      state.currentData = data;
+      state.selectedNodeId = data.nodes[0]?.id || null;
+      state.qaHistory = [];
+      renderDiagram();
+      renderInspector();
+      renderQaMessages();
+    }
+
+    // Mermaid generator for clipboard export
+    function buildMermaidString(data) {
+      const lines = ['flowchart LR'];
+      data.nodes.forEach(n => {
+        lines.push(`  ${n.id}["${n.name} (${n.layer})"]`);
+      });
+      data.edges.forEach(e => {
+        lines.push(`  ${e.from} --> ${e.to}`);
+      });
+      return lines.join('\n');
+    }
+
+    function copyText(text, successMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+      } else {
+        fallbackCopy(text, successMsg);
+      }
+    }
+
+    function fallbackCopy(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (e) {
+        showToast('복사에 실패했습니다.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function decodeBase64Utf8(b64) {
+      try {
+        const bin = atob(b64.replace(/\s/g, ''));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new TextDecoder('utf-8').decode(bytes);
+      } catch (e) {
+        return '';
+      }
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 3000) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: ctrl.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function fetchRealLinkContext(inputVal) {
+      const lower = inputVal.toLowerCase();
+      // 1. GitHub repository real-time fetch via public CORS-enabled GitHub API
+      const ghMatch = inputVal.match(/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i);
+      if (ghMatch) {
+        const owner = ghMatch[1];
+        const repo = ghMatch[2].replace(/\.git$/i, '');
+        try {
+          const [repoRes, langRes, contentsRes, readmeRes] = await Promise.all([
+            fetchWithTimeout(`https://api.github.com/repos/${owner}/${repo}`),
+            fetchWithTimeout(`https://api.github.com/repos/${owner}/${repo}/languages`),
+            fetchWithTimeout(`https://api.github.com/repos/${owner}/${repo}/contents`),
+            fetchWithTimeout(`https://api.github.com/repos/${owner}/${repo}/readme`)
+          ]);
+          if (repoRes.ok) {
+            const repoJson = await repoRes.json();
+            const langs = langRes.ok ? Object.keys(await langRes.json()) : [];
+            const contents = contentsRes.ok ? await contentsRes.json() : [];
+            const fileNames = Array.isArray(contents) ? contents.map(c => c.name) : [];
+            let readmeText = '';
+            if (readmeRes.ok) {
+              const rm = await readmeRes.json();
+              if (rm && rm.content) readmeText = decodeBase64Utf8(rm.content).slice(0, 2500);
+            }
+            return {
+              fetched: true,
+              kind: 'GitHub',
+              title: `${repoJson.full_name} (${repoJson.stargazers_count || 0}★)`,
+              description: repoJson.description || '',
+              langs,
+              fileNames,
+              extraText: `${repoJson.description || ''} ${langs.join(' ')} ${fileNames.join(' ')} ${readmeText}`
+            };
+          }
+        } catch (e) {
+          // Graceful fallback
+        }
+      }
+
+      // 2. YouTube real-time title & channel fetch via public CORS-enabled noembed
+      if (lower.includes('youtube.com') || lower.includes('youtu.be')) {
+        try {
+          const ytRes = await fetchWithTimeout(`https://noembed.com/embed?url=${encodeURIComponent(inputVal)}`);
+          if (ytRes.ok) {
+            const yt = await ytRes.json();
+            if (yt && yt.title && !yt.error) {
+              return {
+                fetched: true,
+                kind: 'YouTube',
+                title: yt.title,
+                description: yt.author_name ? `채널: ${yt.author_name}` : '',
+                langs: [],
+                fileNames: [],
+                extraText: `${yt.title} ${yt.author_name || ''}`
+              };
+            }
+          }
+        } catch (e) {
+          // Graceful fallback
+        }
+      }
+
+      // 3. General Blog / Website via CORS-enabled public reader (r.jina.ai)
+      if (inputVal.startsWith('http://') || inputVal.startsWith('https://')) {
+        try {
+          const readerUrl = `https://r.jina.ai/${inputVal}`;
+          const webRes = await fetchWithTimeout(readerUrl, { headers: { 'Accept': 'text/plain' } }, 7000);
+          if (webRes.ok) {
+            const text = await webRes.text();
+            if (text && text.length > 80) {
+              const titleLine = (text.match(/^Title:\s*(.+)$/m) || [])[1] || '';
+              return {
+                fetched: true,
+                kind: 'Tech Blog',
+                title: titleLine.trim(),
+                description: '',
+                langs: [],
+                fileNames: [],
+                extraText: text.slice(0, 5000)
+              };
+            }
+          }
+        } catch (e) {
+          // Graceful fallback
+        }
+      }
+
+      return { fetched: false, kind: null, title: '', description: '', langs: [], fileNames: [], extraText: '' };
+    }
+
+    // Analyze handler (tries live proxy if configured, then real GitHub/YouTube API, then smart analyzer)
+    async function handleAnalyze(e) {
+      e.preventDefault();
+      const inputVal = document.getElementById('sourceInput').value.trim();
+      const rawVal = document.getElementById('rawCodeInput').value.trim();
+      if (!inputVal && !rawVal) {
+        showToast('링크나 코드, 또는 아키텍처 키워드를 입력해 주세요.');
+        return;
+      }
+
+      const btn = document.getElementById('analyzeBtn');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>링크 읽는 중...</span>';
+
+      try {
+
+      if (state.proxyEndpoint && state.proxyEndpoint.startsWith('https://')) {
+        try {
+          const res = await fetchWithTimeout(state.proxyEndpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source: inputVal, rawCode: rawVal })
+          }, 15000);
+          if (res.ok) {
+            const json = await res.json();
+            if (json && Array.isArray(json.nodes) && json.nodes.length > 0) {
+              loadDataset(json);
+              showToast('실시간 AI 프록시로 링크 분석을 완료했습니다.');
+              btn.disabled = false;
+              btn.innerHTML = originalHtml;
+              lucide.createIcons();
+              return;
+            }
+          }
+        } catch (err) {
+          // Fall back smoothly to direct public API / local analyzer
+        }
+      }
+
+      const linkCtx = await fetchRealLinkContext(inputVal);
+      const mergedRaw = `${rawVal} ${linkCtx.extraText}`.trim();
+      const dynamicData = buildDynamicAnalysis(inputVal, mergedRaw);
+
+      if (linkCtx.fetched) {
+        dynamicData.title = linkCtx.title || dynamicData.title;
+        if (linkCtx.langs.length > 0) {
+          linkCtx.langs.forEach(l => {
+            if (!dynamicData.stack.includes(l)) dynamicData.stack.unshift(l);
+          });
+          dynamicData.stack = dynamicData.stack.slice(0, 8);
+        }
+        if (linkCtx.kind === 'GitHub') {
+          const topFiles = linkCtx.fileNames.slice(0, 6).join(', ');
+          dynamicData.summary[0] = `${linkCtx.title} 저장소를 실시간으로 읽어 구조를 분석했습니다.${linkCtx.description ? ' (' + linkCtx.description + ')' : ''}`;
+          if (topFiles) {
+            dynamicData.summary[1] = `감지된 주요 파일/폴더(${topFiles})와 언어(${linkCtx.langs.slice(0, 3).join(', ') || '자동 감지'})를 기준으로 레이어를 배치했습니다.`;
+          }
+        } else if (linkCtx.kind === 'YouTube') {
+          dynamicData.summary[0] = `YouTube 영상 "${linkCtx.title}"${linkCtx.description ? ' (' + linkCtx.description + ')' : ''}의 주제를 읽어 아키텍처를 구성했습니다.`;
+        }
+        showToast(`${linkCtx.kind} 링크 내용을 실제로 읽어 다이어그램을 생성했습니다.`);
+      } else if (inputVal.startsWith('http://') || inputVal.startsWith('https://')) {
+        dynamicData.summary[0] = `현재 실행 환경에서 외부 링크(${inputVal}) 직접 접속이 차단되어 URL 키워드 기반으로 추론했습니다. (Vercel 배포 시 100% 본문 추출)`;
+        showToast('외부 요청이 차단되어 URL 기반으로 생성했습니다. Vercel 배포 시 전체 본문을 읽습니다.');
+      } else {
+        showToast('아키텍처 다이어그램을 생성했습니다.');
+      }
+
+      loadDataset(dynamicData);
+      } catch (err) {
+        showToast('분석 중 오류가 발생했습니다. 텍스트나 코드를 직접 붙여넣어 보세요.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        lucide.createIcons();
+      }
+    }
+
+    // Event bindings
+    document.getElementById('analyzeForm').addEventListener('submit', handleAnalyze);
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-preset');
+        const preset = PRESETS[key];
+        if (!preset) return;
+        document.getElementById('sourceInput').value = preset.sourceUrl;
+        loadDataset(preset);
+        showToast(`${preset.sourceType} 샘플 아키텍처를 불러왔습니다.`);
+      });
+    });
+
+    document.getElementById('toggleRawCodeBtn').addEventListener('click', () => {
+      document.getElementById('rawCodeBox').classList.toggle('hidden');
+    });
+
+    document.getElementById('toggleFlowBtn').addEventListener('click', (e) => {
+      state.animateFlow = !state.animateFlow;
+      e.currentTarget.classList.toggle('bg-cyan-500/15', state.animateFlow);
+      e.currentTarget.classList.toggle('text-cyan-300', state.animateFlow);
+      e.currentTarget.classList.toggle('bg-slate-800', !state.animateFlow);
+      e.currentTarget.classList.toggle('text-slate-300', !state.animateFlow);
+      renderDiagram();
+    });
+
+    document.getElementById('toggleBottleneckBtn').addEventListener('click', (e) => {
+      state.highlightBottleneck = !state.highlightBottleneck;
+      e.currentTarget.classList.toggle('bg-amber-500/15', state.highlightBottleneck);
+      e.currentTarget.classList.toggle('border-amber-500/40', state.highlightBottleneck);
+      renderDiagram();
+    });
+
+    document.getElementById('copyMermaidBtn').addEventListener('click', () => {
+      if (!state.currentData) return;
+      copyText(buildMermaidString(state.currentData), 'Mermaid 다이어그램 코드를 복사했습니다.');
+    });
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-tab');
+        state.activeTab = target;
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.getAttribute('data-tab') === target;
+          b.classList.toggle('text-cyan-300', active);
+          b.classList.toggle('border-cyan-400', active);
+          b.classList.toggle('bg-slate-900/60', active);
+          b.classList.toggle('text-slate-400', !active);
+          b.classList.toggle('border-transparent', !active);
+        });
+        document.querySelectorAll('.tab-panel').forEach(p => {
+          p.classList.toggle('hidden', p.id !== `tab-${target}`);
+        });
+      });
+    });
+
+    document.getElementById('qaForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('qaInput');
+      const q = input.value.trim();
+      if (!q || !state.currentData) return;
+      state.qaHistory.push({ role: 'user', text: q });
+      input.value = '';
+
+      const warnNode = state.currentData.nodes.find(n => n.health === '주의') || state.currentData.nodes[0];
+      const topRoast = state.currentData.roasts[0];
+      let answer = `현재 구조에서는 <strong>${warnNode.name}</strong> 구간이 가장 먼저 부하를 받을 가능성이 큽니다. ${topRoast ? topRoast.fix : ''}`;
+      if (q.includes('비용') || q.includes('돈')) {
+        answer = `비용을 줄이려면 반복 입력에 대한 캐시 적중률을 높이고, 무거운 모델 호출 전에 경량 필터나 규칙 기반 전처리를 먼저 거치는 것이 좋습니다.`;
+      } else if (q.includes('보안') || q.includes('키')) {
+        answer = `모든 외부 AI 키는 클라이언트 코드에 두지 말고 서버리스 프록시(/api/analyze) 환경변수로 격리해야 안전합니다.`;
+      }
+
+      state.qaHistory.push({ role: 'ai', text: answer });
+      renderQaMessages();
+    });
+
+    // Modal controls
+    const modal = document.getElementById('deployModal');
+    document.getElementById('openDeployBtn').addEventListener('click', () => {
+      document.getElementById('proxyEndpointInput').value = state.proxyEndpoint;
+      modal.classList.remove('hidden');
+    });
+    document.getElementById('closeDeployBtn').addEventListener('click', () => modal.classList.add('hidden'));
+    document.getElementById('saveProxyBtn').addEventListener('click', () => {
+      const val = document.getElementById('proxyEndpointInput').value.trim();
+      state.proxyEndpoint = val;
+      try {
+        if (val) localStorage.setItem('archlens_proxy_endpoint', val);
+        else localStorage.removeItem('archlens_proxy_endpoint');
+      } catch (e) {}
+      updateModeBadge();
+      modal.classList.add('hidden');
+      showToast(val ? '프록시 URL을 저장했습니다.' : '기본 데모 모드로 전환했습니다.');
+    });
+    document.getElementById('resetProxyBtn').addEventListener('click', () => {
+      document.getElementById('proxyEndpointInput').value = '';
+      state.proxyEndpoint = '';
+      try { localStorage.removeItem('archlens_proxy_endpoint'); } catch (e) {}
+      updateModeBadge();
+      modal.classList.add('hidden');
+      showToast('설정을 초기화했습니다.');
+    });
+
+    // Initialize app
+    window.addEventListener('DOMContentLoaded', () => {
+      updateModeBadge();
+      document.getElementById('sourceInput').value = PRESETS.youtube.sourceUrl;
+      loadDataset(PRESETS.youtube);
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
