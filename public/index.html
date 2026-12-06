@@ -636,7 +636,7 @@
       );
 
       data.nodes.forEach((node, idx) => {
-        if (hasOverlap && presetCoords[idx]) {
+        if (presetCoords[idx]) {
           node.x = presetCoords[idx][0];
           node.y = presetCoords[idx][1];
         }
